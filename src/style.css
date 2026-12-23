@@ -88,7 +88,8 @@ a {
     background-color 0.22s,
     border-color 0.22s,
     color 0.22s,
-    transform 0.22s;
+    transform 0.18s,
+    scale 0.12s;
   cursor: pointer;
 }
 button {
@@ -221,8 +222,8 @@ header .btn.gold:hover:not(:disabled),
   border-color: #baab96;
 }
 .round {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border: 1px solid #92857666;
   border-radius: 50%;
   flex-shrink: 0;
@@ -290,8 +291,8 @@ nav,
 }
 .actions .round b {
   position: absolute;
-  right: -3px;
-  top: -2px;
+  right: 0;
+  top: 0;
 }
 .mobile {
   display: none;
@@ -418,7 +419,7 @@ header .dropdown button:hover:not(:disabled) {
   height: 100%;
   width: 100%;
   object-fit: cover;
-  transition: transform 0.6s;
+  transition: transform 0.24s ease-out;
 }
 .service {
   position: relative;
@@ -512,8 +513,7 @@ dialog {
 dialog.wide {
   width: min(94%, 980px);
 }
-dialog::backdrop,
-.shade {
+dialog::backdrop {
   background: #0c0907a8;
   backdrop-filter: blur(6px);
 }
@@ -581,8 +581,7 @@ dialog::backdrop,
   flex-shrink: 0;
 }
 .current b,
-.sidebar button.chosen,
-.admin .round.mobile {
+.sidebar button.chosen {
   background: var(--gold);
   color: var(--ink);
 }
@@ -894,15 +893,15 @@ h3 + .job {
   position: relative;
   background: repeating-linear-gradient(
     0deg,
-    transparent 0 71px,
-    var(--border) 71px 72px
+    transparent 0 calc(var(--hour) - 1px),
+    var(--border) calc(var(--hour) - 1px) var(--hour)
   );
   border-left: 1px solid var(--border);
 }
 .lane button {
   position: absolute;
   left: 0;
-  top: -32px;
+  top: -44px;
   width: 100%;
   padding: 2px;
   overflow: hidden;
@@ -938,28 +937,7 @@ h3 + .job {
   .round.mobile {
     display: inline-flex;
   }
-  .admin .mobile {
-    position: fixed;
-    top: 15px;
-    left: 15px;
-    z-index: 11;
-  }
-  .sidebar {
-    transform: translateX(-100%);
-    transition: 0.2s;
-  }
-  .sidebar.visible {
-    transform: none;
-  }
-  .shade {
-    position: fixed;
-    inset: 0;
-    z-index: 14;
-  }
-  .admin main {
-    margin: 0;
-    padding-top: 72px;
-  }
+
   .bookGrid {
     grid-template-columns: minmax(0, 1.65fr) minmax(260px, 1fr);
   }
@@ -1189,7 +1167,6 @@ nav button,
   width: min(90.5%, 1600px);
   margin: auto;
   padding: 105px 0 62px;
-  animation: arrive 0.85s var(--ease);
 }
 .kicker {
   font-size: clamp(0.87rem, 1.24vw, 1.15rem);
@@ -1255,7 +1232,8 @@ nav button,
   letter-spacing: -0.025em;
   transition:
     filter 0.2s,
-    transform 0.3s;
+    transform 0.18s ease-out,
+    scale 0.12s;
 }
 .champagne:hover:not(:disabled),
 .dark .champagne:hover:not(:disabled) {
@@ -1386,16 +1364,11 @@ nav button,
 .portrait {
   display: block;
   position: absolute;
-  left: 50%;
+  left: 31.3%;
   top: 0;
   width: 37.4%;
   height: 100%;
-  transition:
-    width 0.64s var(--ease),
-    height 0.64s var(--ease),
-    left 0.64s var(--ease),
-    top 0.64s var(--ease);
-  transform: translateX(-50%);
+  transition: scale 0.12s;
   isolation: isolate;
 }
 .portrait img {
@@ -1404,8 +1377,8 @@ nav button,
   height: 100%;
   object-position: 50% 28%;
   transition:
-    filter 0.55s,
-    opacity 0.4s;
+    filter 0.22s ease-out,
+    opacity 0.2s ease-out;
   background: #2c211a;
 }
 .portrait span {
@@ -1416,7 +1389,7 @@ nav button,
   padding-top: 0.66em;
   font: 500 clamp(1.22rem, 2.44vw, 2rem) / 1.2 var(--serif);
   letter-spacing: -0.035em;
-  transition: opacity 0.3s;
+  transition: opacity 0.18s ease-out;
   overflow-wrap: anywhere;
 }
 .portrait.center {
@@ -1434,10 +1407,10 @@ nav button,
   top: 12.5%;
 }
 .portrait.left {
-  left: 12.9%;
+  left: 0;
 }
 .portrait.right {
-  left: 87.1%;
+  left: 74.2%;
 }
 .portrait:not(.center) img {
   filter: grayscale(1) sepia(0.16);
@@ -1480,7 +1453,6 @@ nav button,
   left: 71.45%;
 }
 .legend-cut {
-  animation: arrive 0.42s var(--ease);
   margin: clamp(9px, 1.38vw, 20px) auto 0;
   width: 90%;
   overflow-wrap: anywhere;
@@ -1509,10 +1481,10 @@ nav button,
   padding: 0.67em 1.5em;
 }
 .runway[data-count="2"] .portrait.right {
-  left: 12.9%;
+  left: 0;
 }
 .runway[data-count="2"] .portrait.center {
-  left: 55%;
+  left: 36.3%;
 }
 .runway[data-count="2"] .forward {
   left: 80%;
@@ -1546,13 +1518,6 @@ nav button,
   inset: 0;
   width: 100%;
   height: 100%;
-}
-.pair {
-  opacity: 0;
-  transition: opacity 0.46s ease;
-}
-.visible-pair {
-  opacity: 1;
 }
 .pair img {
   object-fit: cover;
@@ -1783,9 +1748,6 @@ nav button,
   header.solid .head {
     height: 66px;
   }
-  .actions .round {
-    width: 34px;
-  }
 }
 @media (max-width: 700px) {
   .cover {
@@ -1863,7 +1825,7 @@ nav button,
     margin-left: -27.5%;
   }
   .runway[data-count="2"] .portrait.center {
-    left: 50%;
+    left: 31.3%;
   }
   .runway[data-count="2"] .forward {
     left: 70%;
@@ -2056,14 +2018,18 @@ nav button,
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after,
+  dialog::backdrop {
+    scroll-behavior: auto !important;
     animation: none !important;
     transition: none !important;
   }
-  .cover[data-paused="false"] .backdrop img {
+  .cover[data-paused="false"]:not(.offscreen) .backdrop img {
     animation: drift 17s ease-in-out -2s infinite !important;
   }
-  .cover[data-paused="false"] .track span {
+  .cover[data-paused="false"]:not(.offscreen) .track span {
     animation: timeline 17s linear -2s infinite !important;
   }
 }
@@ -2115,7 +2081,6 @@ summary {
 }
 .brief b {
   font-size: 1.16rem;
-  animation: appear 0.18s ease-out;
 }
 .brief div {
   min-width: 0;
@@ -2124,7 +2089,7 @@ summary {
 .brief span {
   display: block;
 }
-.brief span {
+.brief > div span {
   font-size: 0.85rem;
   color: #655342;
 }
@@ -2152,16 +2117,15 @@ dialog button {
     color 0.18s,
     scale 0.15s;
 }
-:is(.admin, .booking, dialog) button:not(:disabled):active {
+button:not(:disabled):active,
+a:active {
   scale: 0.975;
 }
 :is(.admin, .booking, dialog) :focus-visible {
   outline: 3px solid #ab7438;
   outline-offset: 2px;
 }
-dialog[open] {
-  animation: appear 0.18s ease-out;
-}
+
 #horarios,
 .booking :is(input, textarea, button) {
   scroll-margin-block: 100px 180px;
@@ -2198,10 +2162,6 @@ dialog[open] {
   .booking .summary {
     margin-top: 0;
   }
-  :is(.booking, .admin, dialog) :is(button:not(.chip), summary) {
-    min-height: 44px;
-    min-width: 44px;
-  }
   .monthly :is(.chip, small) {
     display: none;
   }
@@ -2221,16 +2181,12 @@ dialog[open] {
   .calendar {
     gap: 2px;
   }
-  .agenda .lane > button:first-child {
-    top: -44px;
-  }
   .admin .job {
     gap: 6px;
   }
 }
 @media (max-width: 418px) {
-  .booking .calendar,
-  .agenda .monthly {
+  .calendar {
     width: calc(100% + 38px);
     max-width: 340px;
     position: relative;
@@ -2242,7 +2198,7 @@ dialog[open] {
     border-radius: 7px;
     box-shadow: inset 0 0 0 1px #fff9;
   }
-  .agenda .box:first-child {
+  .agenda > .box:first-child {
     padding-inline: 10px;
   }
   .booking .steps button {
@@ -2250,8 +2206,7 @@ dialog[open] {
   }
 }
 @media (max-width: 360px) {
-  .booking .calendar,
-  .agenda .monthly {
+  .calendar {
     width: 100%;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 4px;
@@ -2269,14 +2224,502 @@ dialog[open] {
     padding: 4px 0;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .booking *,
-  .admin *,
-  dialog[open],
-  .brief b,
-  .toast {
-    animation: none !important;
-    transition: none !important;
-    scroll-behavior: auto !important;
+
+/* Ações compartilhadas e feedback */
+.amount {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+}
+.brief b .amount {
+  font-size: inherit;
+  color: inherit;
+}
+.menuLinks {
+  gap: 2px;
+}
+.menuLinks button {
+  min-height: 44px;
+  border-radius: 10px;
+}
+.menuLinks button:hover {
+  background: var(--soft);
+}
+.dropdown {
+  top: 100%;
+  overscroll-behavior: contain;
+}
+dialog[open]::backdrop {
+  animation: backdropFade 0.18s ease-out;
+}
+dialog[data-closing="true"]::backdrop {
+  animation: backdropFade 0.14s ease-in reverse forwards;
+}
+@keyframes backdropFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+dialog .p-7 > :is(h3, .eyebrow):first-child {
+  padding-right: 50px;
+}
+dialog .p-7 > h2 {
+  overflow-wrap: anywhere;
+}
+.kpis .box {
+  position: relative;
+}
+.kpis a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+}
+.kpis a:focus-visible::after {
+  outline: 3px solid #ab7438;
+}
+.chartSkeleton {
+  height: 240px;
+  border-radius: 10px;
+  background: repeating-linear-gradient(
+    to right,
+    var(--soft) 0 9%,
+    transparent 9% 14%
+  );
+  clip-path: polygon(
+    0 45%,
+    14% 45%,
+    14% 66%,
+    28% 66%,
+    28% 20%,
+    42% 20%,
+    42% 50%,
+    56% 50%,
+    56% 35%,
+    70% 35%,
+    70% 10%,
+    84% 10%,
+    84% 30%,
+    100% 30%,
+    100% 100%,
+    0 100%
+  );
+  animation: showChart 0.16s ease-out 1s backwards;
+}
+@keyframes showChart {
+  from {
+    opacity: 0;
+  }
+}
+/* Agenda e expediente */
+.periodBar strong::first-letter {
+  text-transform: uppercase;
+}
+.timeGrid {
+  position: relative;
+  overflow: auto;
+  overscroll-behavior-x: contain;
+}
+.timeRail {
+  position: sticky;
+  left: 0;
+  flex: 0 0 52px;
+  z-index: 1;
+  background: #fffdf9;
+}
+.timeRail::before {
+  content: "";
+  position: absolute;
+  inset: -45px 0 100%;
+  background: inherit;
+}
+.lane > button:first-child {
+  height: 44px;
+}
+.lane.activeDay > button:first-child {
+  font-weight: 700;
+  background: var(--soft);
+}
+.lane .chip {
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  text-align: left;
+  padding: 4px;
+}
+.lane button:focus-visible {
+  outline-offset: -3px;
+}
+.quickDate,
+.weekHint,
+.bottomNav {
+  display: none;
+}
+.workDay {
+  flex-wrap: wrap;
+}
+.workRange {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  max-width: 100%;
+  width: 254px;
+}
+.workRange span {
+  white-space: nowrap;
+}
+.workRange select {
+  padding-inline: 10px 26px;
+  background-position: right 6px center;
+}
+label:has(> input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  cursor: pointer;
+}
+input[type="checkbox"] {
+  width: 19px;
+  height: 19px;
+}
+.account {
+  margin-top: auto;
+  padding-top: 24px;
+}
+@media (max-width: 1100px) {
+  .sidebar {
+    display: none;
+  }
+  .admin {
+    --nav-height: calc(68px + env(safe-area-inset-bottom));
+  }
+  .admin main {
+    margin: 0;
+    padding-block: calc(24px + env(safe-area-inset-top))
+      calc(var(--nav-height) + 24px);
+  }
+  .admin main :is(button, input, textarea, select, summary, a) {
+    scroll-margin-block: 20px calc(var(--nav-height) + 16px);
+  }
+  .admin .savebar {
+    bottom: calc(var(--nav-height) + 10px);
+  }
+  .bottomNav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 15;
+    gap: 4px;
+    height: var(--nav-height);
+    padding: 6px max(8px, calc((100% - 640px) / 2))
+      calc(6px + env(safe-area-inset-bottom));
+    background: #fffdf9;
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -4px 20px #3525130a;
+  }
+  .bottomNav button {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    border-radius: 12px;
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+  .bottomNav b {
+    font-variant-numeric: tabular-nums;
+    position: absolute;
+    top: 1px;
+    left: calc(50% + 6px);
+    font-size: 0.7rem;
+    line-height: 18px;
+    min-width: 18px;
+    padding-inline: 3px;
+    color: var(--ink);
+    background: var(--gold);
+    border-radius: 20px;
+  }
+  .bottomNav .chosen:hover:not(:disabled),
+  .management .chosen:hover:not(:disabled) {
+    color: var(--honey);
+  }
+  dialog.sheet {
+    width: min(100%, 520px);
+    max-width: 100%;
+    margin: auto auto 0;
+    border-radius: 22px 22px 0 0;
+  }
+  .management {
+    padding: 20px 18px calc(18px + env(safe-area-inset-bottom));
+  }
+  .management h3 {
+    margin: 2px 0 16px 12px;
+  }
+  .management button {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 12px;
+    width: 100%;
+    border-radius: 10px;
+  }
+  .management .account {
+    border-top: 1px solid var(--border);
+    margin-top: 12px;
+    padding-top: 10px;
+  }
+  button,
+  a,
+  summary {
+    min-width: 44px;
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+  button:active:not(:disabled),
+  a:active {
+    transition-duration: 0.08s;
+  }
+  .search {
+    min-height: 46px;
+    padding: 0 14px;
+  }
+  .search input:not([type="checkbox"]) {
+    min-height: 44px;
+  }
+  .booking .steps button {
+    flex: 1;
+    justify-content: center;
+  }
+  .brief div {
+    overflow-wrap: anywhere;
+  }
+  .catalog .service {
+    transition-property: background-color, border-color, color, scale;
+  }
+}
+@media (max-width: 800px) {
+  .weekHint {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 0.83rem;
+  }
+  .workDay {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding: 6px 0 12px;
+  }
+  .workRange {
+    width: 100%;
+  }
+  .workDay label {
+    width: 100%;
+  }
+}
+@media (max-width: 640px) {
+  .bookingPage {
+    padding-top: 76px;
+  }
+  .bookingPage > .notice {
+    padding: 7px 10px;
+    margin-bottom: 10px;
+    font-size: 0.82rem;
+  }
+  .bookingPage h2 {
+    font-size: 2rem;
+  }
+  .bookGrid {
+    margin-top: 12px;
+  }
+  .booking > .box {
+    padding: 12px;
+  }
+  .steps {
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+    gap: 4px;
+  }
+  .steps button {
+    line-height: 1.2;
+  }
+  .steps b {
+    width: 25px;
+    height: 25px;
+  }
+  .booking .catalog {
+    margin-top: 10px;
+    gap: 10px;
+  }
+  .booking .catalog > .pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding: 4px;
+    margin: -4px;
+    scrollbar-width: thin;
+  }
+  .booking .catalog > .pills button {
+    flex-shrink: 0;
+  }
+  .booking .choice {
+    padding: 10px;
+    gap: 10px;
+  }
+  .booking .thumb {
+    width: 58px;
+    height: 68px;
+  }
+  .booking .choice .meta {
+    font-size: 0.82rem;
+  }
+  .periodBar {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    text-align: center;
+    gap: 8px 4px;
+  }
+  .periodBar .pills {
+    margin-left: 6px;
+    grid-column: 2/-1;
+    flex-wrap: nowrap;
+  }
+  .periodBar .pills button {
+    font-size: 0.84rem;
+    padding-inline: 5px;
+    flex: 1;
+  }
+  .periodBar .todayLink {
+    font-size: 0.88rem;
+    grid-column: 1;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .periodBar strong {
+    font-size: 0.94rem;
+  }
+  .fullDate {
+    display: none;
+  }
+  .quickDate {
+    display: inline;
+  }
+  .admin main > div:first-child {
+    margin-bottom: 18px;
+  }
+  .kpis h3 {
+    font-size: clamp(1.12rem, 5vw, 1.5rem);
+    font-variant-numeric: tabular-nums;
+  }
+  .kpis .meta {
+    font-size: 0.84rem;
+  }
+  .admin .p-7 > .split {
+    gap: 14px;
+  }
+  .admin dialog .p-7 {
+    padding: 16px;
+  }
+  .admin dialog .p-7 .box {
+    padding: 12px;
+  }
+  .admin dialog .p-7 h2 {
+    font-size: 1.9rem;
+  }
+  .admin dialog .btn {
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 405px) {
+  .head .actions {
+    gap: 0;
+    font-size: 0.78rem;
+  }
+  .actions .mine {
+    margin: 0;
+    gap: 4px;
+  }
+  .head .logo {
+    font-size: 1.26rem;
+    gap: 6px;
+  }
+  .workRange select {
+    padding-inline: 7px 24px;
+  }
+}
+
+#openSlots {
+  scroll-margin-top: 24px;
+}
+@media (max-width: 1100px) {
+  .actions .round b {
+    font-size: 0.65rem;
+    min-width: 17px;
+    right: 0;
+    top: 0;
+  }
+  .kpis .amount {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .booking :is(input, textarea):focus {
+    scroll-margin-bottom: 165px;
+  }
+}
+@media (max-width: 640px) {
+  .periodBar .pills button:nth-child(2) {
+    flex: 1.45;
+  }
+  .booking .dockActions {
+    gap: 8px;
+  }
+  .booking .dockActions button {
+    line-height: 1.3;
+  }
+}
+@media (max-height: 510px) and (max-width: 850px) {
+  .booking:has(input:focus, textarea:focus) .dock {
+    position: static;
+  }
+  .booking:has(input:focus, textarea:focus) {
+    padding-bottom: 0;
+  }
+  .admin:has(input:focus, textarea:focus) .bottomNav {
+    display: none;
+  }
+  .dropdown {
+    max-height: calc(100dvh - 72px);
+  }
+}
+@supports (padding: env(safe-area-inset-top)) {
+  header,
+  header.solid {
+    padding-top: env(safe-area-inset-top);
+  }
+  .page {
+    margin-top: env(safe-area-inset-top);
+  }
+
+  .head {
+    max-width: calc(
+      100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 12px
+    );
+  }
+  .bottomNav {
+    padding-left: max(8px, env(safe-area-inset-left), calc((100% - 640px) / 2));
+    padding-right: max(
+      8px,
+      env(safe-area-inset-right),
+      calc((100% - 640px) / 2)
+    );
+  }
+  :root {
+    scroll-padding-top: env(safe-area-inset-top);
   }
 }

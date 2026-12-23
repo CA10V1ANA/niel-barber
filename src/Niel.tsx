@@ -1,7 +1,13 @@
 import type { Context, Demo, Service, Slot, Start, View, Job } from "./model";
 import { routes } from "./model";
 import { useLocation, useNavigate } from "react-router-dom";
-import { motion } from "motion/react";
+import { motion, AnimatePresence, useIsPresent } from "motion/react";
+import {
+  Amount,
+  Reduced,
+  useMotionPreference,
+  useTransitions,
+} from "./transitions";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -18,6 +24,7 @@ import {
   ArrowRight,
   Clock,
   Menu,
+  Ellipsis,
   X,
   ChevronLeft,
   ChevronRight,
@@ -32,6 +39,7 @@ import {
 import React, {
   useState as state,
   useEffect as effect,
+  useLayoutEffect,
   useRef as ref,
   createContext,
   useContext,
@@ -51,9 +59,11 @@ const photoURLs = [
   "https://images.unsplash.com/photo-1608248597279-f99d160bfcbc?auto=format&fit=crop&w=900&q=80",
   "https://images.unsplash.com/photo-1556228578-0d85b1a4d571?auto=format&fit=crop&w=900&q=80",
 ];
-const localPhoto = (url) => {
+const localPhoto = (url: string) => {
   const i = photoURLs.indexOf(url);
-  return i < 0 ? url : i + 1 + ".jpg";
+  // Existing demo data can still contain the original JPEG filenames.
+  const file = i < 0 ? url : i + 1 + ".jpg";
+  return file?.replace(/^([2-9]|10)\.jpg$/, "$1.webp");
 };
 const asset = (n: string) =>
   /^(https?:|data:|blob:|\/)/.test(n) ? n : "/" + n;
@@ -289,7 +299,7 @@ function seed() {
     gap,
     price,
     desc,
-    img: i + 2 + ".jpg",
+    img: i + 2 + ".webp",
     on: true,
     star: [0, 2, 3].includes(i),
   }));
@@ -382,6 +392,7 @@ const icons = {
   right: ArrowRight,
   time: Clock,
   menu: Menu,
+  more: Ellipsis,
   close: X,
   prev: ChevronLeft,
   next: ChevronRight,
@@ -419,6 +430,7 @@ function Pills({ list, val, set, count = null }) {
       {list.map((v, i) => (
         <button
           type="button"
+          aria-pressed={val === v}
           className={val === v ? "on" : ""}
           key={v}
           onClick={() => set(v)}
@@ -433,9 +445,11 @@ function Pills({ list, val, set, count = null }) {
 function Empty({ children }) {
   return <p className="py-5 muted">{children}</p>;
 }
-function Modal({ close, children, wide = false }) {
+function Modal({ close, children, wide = false, label, sheet = false }) {
+  const { enter, exit } = useTransitions();
+  const present = useIsPresent();
   const el = ref<HTMLDialogElement>(null);
-  effect(() => {
+  useLayoutEffect(() => {
     const d = el.current;
     d.showModal();
     const prev = document.body.style.overflow;
@@ -446,10 +460,23 @@ function Modal({ close, children, wide = false }) {
     };
   }, []);
   return (
-    <dialog
+    <motion.dialog
+      {...enter(0.18, sheet ? 16 : 8)}
+      exit={exit}
+      aria-label={label}
+      data-closing={!present}
       ref={el}
-      className={wide ? "wide" : ""}
-      onCancel={close}
+      className={sheet ? "sheet" : wide ? "wide" : ""}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+      onClickCapture={(e) => {
+        if (!present) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }}
       onClick={(e) => {
         if (e.target === el.current) close();
       }}
@@ -460,7 +487,7 @@ function Modal({ close, children, wide = false }) {
         </button>
         {children}
       </div>
-    </dialog>
+    </motion.dialog>
   );
 }
 function Logo() {
@@ -481,22 +508,32 @@ const menu = {
   local: "Localização",
 };
 function Header() {
+  const { enter, exit } = useTransitions();
+  const header = ref<HTMLElement>(null);
   const { go, db, view } = useApp(),
     [pop, set] = state(""),
     [over, scrolled] = state(false);
   effect(() => {
     const scroll = () => scrolled(window.scrollY > 50),
-      click = (e) => {
-        if (!e.target.closest("header") || e.key === "Escape") set("");
+      outside = (e: Event) => {
+        if (!e.composedPath().includes(header.current)) set("");
+      },
+      escape = (e: KeyboardEvent) => {
+        if (e.key === "Escape") {
+          header.current
+            .querySelector<HTMLButtonElement>('[aria-expanded="true"]')
+            ?.focus();
+          set("");
+        }
       };
     scroll();
     window.addEventListener("scroll", scroll);
-    document.addEventListener("click", click);
-    document.addEventListener("keydown", click);
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
     return () => {
       window.removeEventListener("scroll", scroll);
-      document.removeEventListener("click", click);
-      document.removeEventListener("keydown", click);
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
     };
   }, []);
   const links = Object.entries(menu).map(([k, v]) => (
@@ -524,7 +561,14 @@ function Header() {
     </button>
   );
   return (
-    <header className={over || view !== "home" ? "solid" : ""}>
+    <header
+      ref={header}
+      onBlur={(e) => {
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget))
+          set("");
+      }}
+      className={over || view !== "home" ? "solid" : ""}
+    >
       <div className="head flex justify-between items-center">
         <div onClick={() => set("")}>
           <Logo />
@@ -551,18 +595,20 @@ function Header() {
           </button>
         </div>
       </div>
-      {pop && (
-        <div className="dropdown box">
-          {pop === "menu" ? (
-            <div className="stack">
-              {links}
-              <button onClick={() => go("admin")}>Painel do Niel</button>
-            </div>
-          ) : (
-            <Alerts close={() => set("")} />
-          )}
-        </div>
-      )}
+      <AnimatePresence>
+        {pop && (
+          <motion.div {...enter(0.16, -5)} exit={exit} className="dropdown box">
+            {pop === "menu" ? (
+              <div className="stack menuLinks">
+                {links}
+                <button onClick={() => go("admin")}>Painel do Niel</button>
+              </div>
+            ) : (
+              <Alerts close={() => set("")} />
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </header>
   );
 }
@@ -608,21 +654,17 @@ const portfolio = [
 ];
 
 function MotionCover() {
+  const { enter, reduced } = useTransitions();
   const { book, go } = useApp();
   const [paused, pause] = state(
     () =>
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      reduced ||
+      (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 2),
   );
   const scene = ref<HTMLElement>(null);
   effect(() => {
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const change = () => {
-      if (media.matches) pause(true);
-    };
-    media.addEventListener("change", change);
-    return () => media.removeEventListener("change", change);
-  }, []);
+    if (reduced) pause(true);
+  }, [reduced]);
   effect(() => {
     const el = scene.current;
     const observer = new IntersectionObserver(([entry]) =>
@@ -640,7 +682,7 @@ function MotionCover() {
           fetchPriority="high"
         />
       </div>
-      <div className="headline">
+      <motion.div {...enter(0.24, 10)} className="headline">
         <div className="kicker">
           Barbearia <span>/</span> Fortaleza, CE
         </div>
@@ -657,7 +699,7 @@ function MotionCover() {
             Ver cortes
           </button>
         </div>
-      </div>
+      </motion.div>
       <button
         className="playback"
         onClick={() => pause(!paused)}
@@ -678,6 +720,7 @@ function MotionCover() {
 }
 
 function Lookbook({ list, current, choose }) {
+  const { enter, reduced } = useTransitions();
   const { go, book } = useApp();
   const [modal, show] = state(false);
   const pointer = ref(null),
@@ -735,7 +778,15 @@ function Lookbook({ list, current, choose }) {
                   ? "right"
                   : "left";
             return (
-              <button
+              <motion.button
+                layout={!reduced}
+                layoutDependency={current.id}
+                transition={{
+                  layout: {
+                    duration: reduced ? 0 : 0.25,
+                    ease: [0.22, 0.75, 0.22, 1],
+                  },
+                }}
                 key={look.id}
                 className={"portrait " + pos}
                 aria-current={pos === "center" ? "true" : undefined}
@@ -756,7 +807,7 @@ function Lookbook({ list, current, choose }) {
                   loading="lazy"
                 />
                 <span aria-hidden>{look.title}</span>
-              </button>
+              </motion.button>
             );
           })}
         </div>
@@ -773,52 +824,55 @@ function Lookbook({ list, current, choose }) {
           ))}
       </div>
       <div aria-live="polite" aria-atomic="true">
-        <div key={current.id} className="legend-cut">
+        <motion.div {...enter(0.18)} key={current.id} className="legend-cut">
           <h3>{title}</h3>
           <div>
             {svc.dur} min <span>·</span> {money(svc.price)}
           </div>
-        </div>
+        </motion.div>
       </div>
       <button className="champagne pill" onClick={() => book(svc)}>
         Agendar este corte
       </button>
-      {modal && (
-        <Modal wide close={() => show(false)}>
-          <div className="split">
-            <Pic
-              className="detailPic"
-              src={asset(current.key + ".webp")}
-              alt={title}
-            />
-            <div className="stack p-8 justify-center">
-              <div className="eyebrow">{svc.cat}</div>
-              <h2>{title}</h2>
-              <p>{svc.desc}</p>
-              <strong>
-                {svc.dur} min · {money(svc.price)}
-              </strong>
-              <button className="btn gold" onClick={() => book(svc)}>
-                Agendar este corte <I n="up" />
-              </button>
-              <button
-                className="btn outline"
-                onClick={() => {
-                  show(false);
-                  go("home", "resultado");
-                }}
-              >
-                Ver antes e depois <I n="down" />
-              </button>
+      <AnimatePresence>
+        {modal && (
+          <Modal label={title} wide close={() => show(false)}>
+            <div className="split">
+              <Pic
+                className="detailPic"
+                src={asset(current.key + ".webp")}
+                alt={title}
+              />
+              <div className="stack p-8 justify-center">
+                <div className="eyebrow">{svc.cat}</div>
+                <h2>{title}</h2>
+                <p>{svc.desc}</p>
+                <strong>
+                  {svc.dur} min · {money(svc.price)}
+                </strong>
+                <button className="btn gold" onClick={() => book(svc)}>
+                  Agendar este corte <I n="up" />
+                </button>
+                <button
+                  className="btn outline"
+                  onClick={() => {
+                    show(false);
+                    go("home", "resultado");
+                  }}
+                >
+                  Ver antes e depois <I n="down" />
+                </button>
+              </div>
             </div>
-          </div>
-        </Modal>
-      )}
+          </Modal>
+        )}
+      </AnimatePresence>
     </section>
   );
 }
 
 function Comparison({ list, current, choose }) {
+  const { reduced } = useTransitions();
   const { db, book } = useApp();
   const [position, setPosition] = state(51);
   const { svc, title } = current,
@@ -838,9 +892,15 @@ function Comparison({ list, current, choose }) {
           style={{ "--cut": position + "%" } as React.CSSProperties}
         >
           {list.map((look) => (
-            <div
+            <motion.div
+              initial={false}
+              animate={{ opacity: look === current ? 1 : 0 }}
+              transition={{
+                duration: reduced ? 0 : 0.22,
+                ease: look === current ? "easeOut" : "easeIn",
+              }}
               key={look.key}
-              className={"pair " + (look === current ? "visible-pair" : "")}
+              className="pair"
               aria-hidden={look !== current}
             >
               <img
@@ -856,7 +916,7 @@ function Comparison({ list, current, choose }) {
                 loading="lazy"
                 draggable="false"
               />
-            </div>
+            </motion.div>
           ))}
           <div className="labels" aria-hidden="true">
             <span style={{ opacity: position > 19 ? 1 : 0 }}>Antes</span>
@@ -1063,6 +1123,7 @@ function Home() {
   );
 }
 function Catalog({ mode = "home", ids = [], pick = null }) {
+  const { row } = useTransitions();
   const { svcs, db, book } = useApp(),
     admin = mode === "admin",
     booking = mode === "book";
@@ -1086,7 +1147,7 @@ function Catalog({ mode = "home", ids = [], pick = null }) {
     list = all.filter((x) => match(x, cat)),
     hasMain = ids.some((id) => svcs.find((x) => x.id === id)?.dur);
   return (
-    <div className="stack mt-5">
+    <div className="catalog stack mt-5">
       {admin && (
         <div className="line">
           <strong>{db.services.length} itens</strong>
@@ -1100,7 +1161,7 @@ function Catalog({ mode = "home", ids = [], pick = null }) {
         <label className="search">
           <I n="search" />
           <input
-            placeholder="Buscar por corte, barba, pomada..."
+            placeholder="Buscar corte ou produto"
             aria-label="Buscar no catálogo"
             value={q}
             onChange={(e) => search(e.target.value)}
@@ -1116,7 +1177,7 @@ function Catalog({ mode = "home", ids = [], pick = null }) {
       </div>
       <Pills
         list={
-          admin ? ["Todos", ...cats] : ["Mais procurados", ...cats, "Todos"]
+          admin ? ["Todos", ...cats] : ["Todos", "Mais procurados", ...cats]
         }
         val={cat}
         set={filter}
@@ -1140,7 +1201,7 @@ function Catalog({ mode = "home", ids = [], pick = null }) {
       <div
         className={mode === "home" ? "grid3" : booking ? "choices" : "stack"}
       >
-        {list.map((x) => {
+        {list.map((x, i) => {
           const quantity = db.jobs.filter((b) => b.items.includes(x.id)).length;
           let info = (
             <>
@@ -1157,7 +1218,7 @@ function Catalog({ mode = "home", ids = [], pick = null }) {
             </>
           );
           return admin ? (
-            <div className="box" key={x.id}>
+            <motion.div {...row(i)} className="box" key={x.id}>
               <div className="flex gap-4 flex-wrap items-center">
                 <Pic src={x.img} className="thumb" />
                 <div className="flex-1 min-w-40">
@@ -1174,9 +1235,11 @@ function Catalog({ mode = "home", ids = [], pick = null }) {
                 </button>
               </div>
               {edit === x.id && <Editor item={x} close={() => setEdit(null)} />}
-            </div>
+            </motion.div>
           ) : booking ? (
-            <button
+            <motion.button
+              {...row(i)}
+              aria-pressed={ids.includes(x.id)}
               key={x.id}
               className={"choice " + (ids.includes(x.id) ? "on" : "")}
               onClick={() => pick(x)}
@@ -1187,9 +1250,14 @@ function Catalog({ mode = "home", ids = [], pick = null }) {
                 <b>{money(x.price)}</b>
               </span>
               {ids.includes(x.id) && <I n="check" />}
-            </button>
+            </motion.button>
           ) : (
-            <button className="service" key={x.id} onClick={() => book(x)}>
+            <motion.button
+              {...row(i)}
+              className="service"
+              key={x.id}
+              onClick={() => book(x)}
+            >
               <Pic src={x.img} />
               <span className="tag">{x.cat}</span>
               <div className="stack p-6 flex-1">
@@ -1213,7 +1281,7 @@ function Catalog({ mode = "home", ids = [], pick = null }) {
                   <I n="up" />
                 </div>
               </div>
-            </button>
+            </motion.button>
           );
         })}
       </div>
@@ -1383,7 +1451,16 @@ function Times({ day, svc, t, pick, skip = "" }) {
           ))}
       </div>
       {!options.some((x) => !x.reason) && (
-        <Empty>Não há horários livres neste dia.</Empty>
+        <Empty>
+          Não há horários livres neste dia.{" "}
+          <button
+            type="button"
+            className="underline"
+            onClick={() => pick({ day: shift(day, 1) })}
+          >
+            Ver dia seguinte
+          </button>
+        </Empty>
       )}
     </div>
   );
@@ -1407,6 +1484,7 @@ const formSchema = z.object({
 });
 type Customer = z.infer<typeof formSchema>;
 function Booking({ start }: { start: Start }) {
+  const { enter } = useTransitions();
   const {
     register,
     handleSubmit,
@@ -1482,18 +1560,18 @@ function Booking({ start }: { start: Start }) {
     notify(b, "Pedido recebido", true) && go("track", id);
   }
   return (
-    <main className="wrap page">
+    <main className="wrap page bookingPage">
       <div className="notice">
-        Demonstração · Os agendamentos e avisos ficam salvos apenas neste
-        navegador.
+        Demonstração · Dados salvos só neste navegador.
       </div>
       <h2>Agendar horário</h2>
       <div className="bookGrid booking">
         <div className="box self-start">
           <div className="steps">
-            {["Serviço", "Calendário e horário", "Seus dados"].map((v, i) => (
+            {["Serviço", "Horário", "Seus dados"].map((v, i) => (
               <button
                 disabled={(i === 1 && !valid) || (i === 2 && !ok)}
+                aria-current={step === i + 1 ? "step" : undefined}
                 className={step === i + 1 ? "current" : ""}
                 key={v}
                 onClick={() => advance(i + 1)}
@@ -1503,71 +1581,72 @@ function Booking({ start }: { start: Start }) {
               </button>
             ))}
           </div>
-          {step === 1 ? (
-            <>
-              <p>
-                Escolha o serviço principal e adicione acabamentos ou produtos
-                se quiser.
-              </p>
-              <Catalog mode="book" ids={ids} pick={pick} />
-            </>
-          ) : step === 2 ? (
-            <div className="stack">
-              <SlotCard svc={svc} choose={chooseDay} />
-              <Calendar
-                day={slot.day}
-                select={(day) => (day ? chooseDay({ day }) : setSlot({}))}
-                svc={svc}
-              />
-              {slot.day && (
-                <Times day={slot.day} svc={svc} t={slot.t} pick={setSlot} />
-              )}
-            </div>
-          ) : (
-            <form
-              id="request"
-              noValidate
-              className="stack"
-              onSubmit={handleSubmit(submit)}
-            >
-              {(
-                [
-                  ["client", "Seu nome"],
-                  ["contact", "Telefone ou e-mail"],
-                  ["note", "Observação / referência do corte (opcional)"],
-                ] as const
-              ).map(([k, label]) => {
-                return (
-                  <label key={k}>
-                    {label}
-                    {k === "note" ? (
-                      <textarea {...register(k)} />
-                    ) : (
-                      <input
-                        {...register(k)}
-                        aria-invalid={!!errors[k]}
-                        aria-describedby={errors[k] ? k + "-error" : undefined}
-                        required
-                      />
-                    )}
-                    {errors[k] && (
-                      <span
-                        className="fieldError"
-                        id={k + "-error"}
-                        role="alert"
-                      >
-                        {errors[k]?.message}
-                      </span>
-                    )}
-                  </label>
-                );
-              })}
-              <p className="muted">
-                Use dados fictícios nesta demonstração. O contato serve apenas
-                para identificação.
-              </p>
-            </form>
-          )}
+          <motion.div key={step} {...enter()}>
+            {step === 1 ? (
+              <>
+                <p>Escolha o serviço. Extras são opcionais.</p>
+                <Catalog mode="book" ids={ids} pick={pick} />
+              </>
+            ) : step === 2 ? (
+              <div className="stack">
+                <SlotCard svc={svc} choose={chooseDay} />
+                <Calendar
+                  day={slot.day}
+                  select={(day) => (day ? chooseDay({ day }) : setSlot({}))}
+                  svc={svc}
+                />
+                {slot.day && (
+                  <Times day={slot.day} svc={svc} t={slot.t} pick={setSlot} />
+                )}
+              </div>
+            ) : (
+              <form
+                id="request"
+                noValidate
+                className="stack"
+                onSubmit={handleSubmit(submit)}
+              >
+                {(
+                  [
+                    ["client", "Seu nome"],
+                    ["contact", "Telefone ou e-mail"],
+                    ["note", "Observação / referência do corte (opcional)"],
+                  ] as const
+                ).map(([k, label]) => {
+                  return (
+                    <label key={k}>
+                      {label}
+                      {k === "note" ? (
+                        <textarea {...register(k)} />
+                      ) : (
+                        <input
+                          {...register(k)}
+                          aria-invalid={!!errors[k]}
+                          aria-describedby={
+                            errors[k] ? k + "-error" : undefined
+                          }
+                          required
+                        />
+                      )}
+                      {errors[k] && (
+                        <span
+                          className="fieldError"
+                          id={k + "-error"}
+                          role="alert"
+                        >
+                          {errors[k]?.message}
+                        </span>
+                      )}
+                    </label>
+                  );
+                })}
+                <p className="muted">
+                  Use dados fictícios nesta demonstração. O contato serve apenas
+                  para identificação.
+                </p>
+              </form>
+            )}
+          </motion.div>
           <div className="dock">
             {step > 1 && !ok && slot.t != null && (
               <div role="alert">
@@ -1602,14 +1681,9 @@ function Booking({ start }: { start: Start }) {
                     {step > 1 && ok && " · " + when(slot.day, slot.t)}
                   </span>
                 </div>
-                <motion.b
-                  key={svc.price}
-                  initial={{ y: 3 }}
-                  animate={{ y: 0 }}
-                  transition={{ duration: 0.16 }}
-                >
-                  {money(svc.price)}
-                </motion.b>
+                <b>
+                  <Amount value={money(svc.price)} />
+                </b>
               </div>
             )}
             <div className="dockActions">
@@ -1658,7 +1732,9 @@ function Booking({ start }: { start: Start }) {
           )}
           <div className="line">
             <span>{svc.dur} min</span>
-            <strong>{money(svc.price)}</strong>
+            <strong>
+              <Amount value={money(svc.price)} />
+            </strong>
           </div>
           {slot.day && (
             <p>
@@ -1675,12 +1751,14 @@ function Booking({ start }: { start: Start }) {
     </main>
   );
 }
-function Jobs({ list, admin = false, queue = false }) {
+function Jobs({ list, admin = false }) {
+  const { row } = useTransitions();
   const { go, detail } = useApp();
   return list.length ? (
-    ordered(list).map((b) => {
+    ordered(list).map((b, i) => {
       return (
-        <button
+        <motion.button
+          {...row(i)}
           key={b.id}
           className="line job"
           onClick={() => (admin ? detail(b.id) : go("track", b.id))}
@@ -1692,11 +1770,29 @@ function Jobs({ list, admin = false, queue = false }) {
             </span>
           </div>
           <Badge b={b} />
-        </button>
+        </motion.button>
       );
     })
   ) : (
-    <Empty>Nenhum agendamento nesta lista.</Empty>
+    <Empty>
+      {admin ? (
+        <>
+          Sem reservas nesta data.{" "}
+          <button
+            className="underline"
+            onClick={() =>
+              document
+                .getElementById("openSlots")
+                ?.scrollIntoView({ block: "start" })
+            }
+          >
+            Ver horários livres
+          </button>
+        </>
+      ) : (
+        "Você ainda não agendou um horário neste navegador."
+      )}
+    </Empty>
   );
 }
 function Mine() {
@@ -1715,6 +1811,7 @@ function Mine() {
   );
 }
 function Detail({ id, admin = false }) {
+  const { enter } = useTransitions();
   const { db, notify, toast, go } = useApp(),
     b = db.jobs.find((x) => x.id === id),
     [mode, set] = state(""),
@@ -1762,13 +1859,17 @@ function Detail({ id, admin = false }) {
         <div className="box stack items-start">
           <Badge b={b} />
           {!admin && b.s === 0 && (
-            <p className="notice">
-              Pedido recebido. Acompanhe a resposta do Niel em{" "}
+            <motion.div {...enter(0.22, 6)} className="notice" role="status">
+              <strong className="flex items-center gap-2">
+                <I n="check" />
+                Pedido recebido
+              </strong>
+              Acompanhe a resposta do Niel em{" "}
               <button className="underline" onClick={() => go("mine")}>
                 Meus horários
               </button>
               .
-            </p>
+            </motion.div>
           )}
           <h3>{b.name}</h3>
           <strong>
@@ -2004,6 +2105,7 @@ function Pay({ b }) {
   );
 }
 function Alerts({ admin = false, close = null }) {
+  const { row } = useTransitions();
   const { db, save, notify, go, detail, toast } = useApp(),
     k = admin ? "barberNotifications" : "clientNotifications",
     list = db[k];
@@ -2039,10 +2141,28 @@ function Alerts({ admin = false, close = null }) {
       </div>
       <div className={admin ? "box" : ""}>
         {admin && <h3>Histórico de avisos</h3>}
-        {!list.length && <Empty>Sem avisos por enquanto.</Empty>}
+        {!list.length && (
+          <Empty>
+            Sem avisos por enquanto.{" "}
+            {admin ? (
+              "Os próximos pedidos aparecerão aqui."
+            ) : (
+              <button
+                className="underline"
+                onClick={() => {
+                  close();
+                  go("mine");
+                }}
+              >
+                Ver meus horários
+              </button>
+            )}
+          </Empty>
+        )}
         {list.map((x, i) => (
-          <button
-            key={i}
+          <motion.button
+            {...row(i)}
+            key={x.at + "-" + x.id}
             className={"line job " + (!x.read ? "unread" : "")}
             onClick={() => {
               mark(i);
@@ -2060,7 +2180,7 @@ function Alerts({ admin = false, close = null }) {
               </span>
             </span>
             <small>Abrir</small>
-          </button>
+          </motion.button>
         ))}
       </div>
     </div>
@@ -2078,10 +2198,10 @@ function Kpis({ data }) {
                 href="#decisions"
                 aria-label={"Ver " + v + " pedidos pendentes"}
               >
-                {v} ↑
+                <Amount value={v} /> ↑
               </a>
             ) : (
-              v
+              <Amount value={v} />
             )}
           </h3>
         </div>
@@ -2141,7 +2261,12 @@ function Today({ openAgenda }) {
                 </button>
               </>
             ) : (
-              <Empty>Sem próximos atendimentos.</Empty>
+              <Empty>
+                Sem próximos atendimentos.{" "}
+                <button className="underline" onClick={openAgenda}>
+                  Ver agenda
+                </button>
+              </Empty>
             )}
           </div>
         </div>
@@ -2221,7 +2346,7 @@ function WalkIn({ slot, svc, close }) {
       close();
   }
   return (
-    <Modal close={close}>
+    <Modal label="Novo encaixe" close={close}>
       <form className="stack p-7" onSubmit={save}>
         <h3>Novo encaixe</h3>
         <div className="notice">
@@ -2259,6 +2384,10 @@ function WalkIn({ slot, svc, close }) {
 }
 function Agenda() {
   const [entry, create] = state(null);
+  const { enter } = useTransitions();
+  const weekGrid = ref<HTMLDivElement>(null);
+  // Slots start on the half-hour. Leave a 2px gap even for a 15-minute service.
+  const hourHeight = 92;
   const { db, detail, svcs } = useApp(),
     [day, set] = state(now().day),
     [period, toggle] = state(() =>
@@ -2273,11 +2402,35 @@ function Agenda() {
     move = (n) => set(m ? month(day, n) : shift(day, n * days.length)),
     begin = Math.min(8, ...db.week.map((x) => Math.floor(x.start / 60))),
     end = Math.max(20, ...db.week.map((x) => Math.ceil(x.end / 60)));
+  useLayoutEffect(() => {
+    const grid = weekGrid.current;
+    if (!grid || !w) return;
+    const selected = grid.querySelector<HTMLElement>(".lane.activeDay");
+    const rail = grid.querySelector<HTMLElement>(".timeRail");
+    if (selected && rail) {
+      const center = () => {
+        // Align the first visible day to the time rail, including after rotation.
+        const available = grid.clientWidth - rail.offsetWidth;
+        const count = Math.floor(available / selected.offsetWidth);
+        const before = Math.max(0, Math.floor((count - 1) / 2));
+        grid.scrollLeft =
+          selected.offsetLeft -
+          rail.offsetWidth -
+          before * selected.offsetWidth;
+      };
+      center();
+      const observer = new ResizeObserver(center);
+      observer.observe(grid);
+      return () => observer.disconnect();
+    }
+  }, [w, day]);
   return (
     <div className="agenda">
-      {entry && <WalkIn {...entry} close={() => create(null)} />}
+      <AnimatePresence>
+        {entry && <WalkIn {...entry} close={() => create(null)} />}
+      </AnimatePresence>
       <div className="box self-start">
-        <div className="flex gap-2 items-center flex-wrap mb-5">
+        <div className="periodBar flex gap-2 items-center flex-wrap mb-5">
           <button
             className="round"
             aria-label="Período anterior"
@@ -2285,12 +2438,24 @@ function Agenda() {
           >
             <I n="prev" />
           </button>
-          <strong className="capitalize">
-            {m
-              ? monthName(day)
-              : w
-                ? fmt(days[0]) + " – " + fmt(days[6])
-                : long(day)}
+          <strong aria-live="polite">
+            {m ? (
+              monthName(day)
+            ) : w ? (
+              fmt(days[0]) + " – " + fmt(days[6])
+            ) : (
+              <>
+                <span className="fullDate">{long(day)}</span>
+                <span className="quickDate">
+                  {weekdays[dayOf(day)].slice(0, 3)} ·{" "}
+                  {fmt(day, {
+                    day: "2-digit",
+                    month: "2-digit",
+                    year: "numeric",
+                  })}
+                </span>
+              </>
+            )}
           </strong>
           <button
             className="round"
@@ -2299,47 +2464,101 @@ function Agenda() {
           >
             <I n="next" />
           </button>
-          <button onClick={() => set(now().day)}>Hoje</button>
+          <button className="todayLink" onClick={() => set(now().day)}>
+            Hoje
+          </button>
           <Pills list={["Mês", "Semana", "Dia"]} val={period} set={toggle} />
         </div>
-        {m ? (
-          <Calendar admin day={day} select={set} period={day} setPeriod={set} />
-        ) : (
-          <div className="overflow-auto">
-            <div className="hours" style={{ minWidth: w ? 695 : 230 }}>
-              <div style={{ width: 52 }}>
-                {range(end - begin + 1).map((i) => (
-                  <div style={{ height: 72 }} key={i}>
-                    {pad(i + begin)}:00
-                  </div>
-                ))}
-              </div>
-              {days.map((d) => (
-                <div key={d} className="lane" onClick={() => set(d)}>
-                  <button className={day === d ? "font-bold" : ""}>
-                    {weekdays[dayOf(d)].slice(0, 3)} {d.slice(-2)}
-                  </button>
-                  {db.jobs
-                    .filter((b) => b.day === d && b.s < 4)
-                    .map((b) => (
-                      <button
-                        key={b.id}
-                        className={"chip s" + b.s}
-                        style={{
-                          top: (b.t - begin * 60) * 1.2,
-                          height: b.dur * 1.2,
-                        }}
-                        onClick={() => detail(b.id)}
-                      >
-                        {clock(b.t)}{" "}
-                        {w ? b.client.split(" ")[0] : b.client + " · " + b.name}
-                      </button>
+        <motion.div key={period} {...enter()}>
+          {m ? (
+            <Calendar
+              admin
+              day={day}
+              select={set}
+              period={day}
+              setPeriod={set}
+            />
+          ) : (
+            <>
+              {w && (
+                <p className="weekHint muted">
+                  Deslize para ver os outros dias da semana.
+                </p>
+              )}
+              <div
+                className="timeGrid"
+                ref={weekGrid}
+                tabIndex={w ? 0 : undefined}
+                role="region"
+                aria-label={w ? "Grade semanal" : "Grade diária"}
+              >
+                <div
+                  className="hours"
+                  style={
+                    {
+                      minWidth: w ? 695 : 230,
+                      "--hour": hourHeight + "px",
+                    } as React.CSSProperties
+                  }
+                >
+                  <div className="timeRail">
+                    {range(end - begin + 1).map((i) => (
+                      <div style={{ height: hourHeight }} key={i}>
+                        {pad(i + begin)}:00
+                      </div>
                     ))}
+                  </div>
+                  {days.map((d) => (
+                    <div
+                      key={d}
+                      className={"lane" + (day === d ? " activeDay" : "")}
+                    >
+                      <button onClick={() => set(d)} aria-pressed={day === d}>
+                        {weekdays[dayOf(d)].slice(0, 3)} {d.slice(-2)}
+                      </button>
+                      {db.jobs
+                        .filter((b) => b.day === d && b.s < 4)
+                        .map((b) => (
+                          <button
+                            key={b.id}
+                            className={"chip s" + b.s}
+                            style={{
+                              top: ((b.t - begin * 60) * hourHeight) / 60,
+                              height: Math.max(
+                                44,
+                                (b.dur * hourHeight) / 60 - 2,
+                              ),
+                            }}
+                            aria-label={
+                              long(d) +
+                              " às " +
+                              clock(b.t) +
+                              " · " +
+                              b.client +
+                              " · " +
+                              b.name +
+                              " · " +
+                              b.dur +
+                              " min"
+                            }
+                            onClick={() => {
+                              set(d);
+                              detail(b.id);
+                            }}
+                          >
+                            {clock(b.t)}{" "}
+                            {w
+                              ? b.client.split(" ")[0]
+                              : b.client + " · " + b.name}
+                          </button>
+                        ))}
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          </div>
-        )}
+              </div>
+            </>
+          )}
+        </motion.div>
       </div>
       <div className="stack">
         <div className="box stack">
@@ -2353,7 +2572,7 @@ function Agenda() {
           <Jobs admin list={db.jobs.filter((b) => b.day === day)} />
         </div>
         <div className="box stack">
-          <h3>Horários livres</h3>
+          <h3 id="openSlots">Horários livres</h3>
           {svc && (
             <>
               <select
@@ -2401,7 +2620,9 @@ function Distribution({ data, title }) {
   return (
     <div className="stack">
       <strong>{title}</strong>
-      {!total && <Empty>Sem registros.</Empty>}
+      {!total && (
+        <Empty>Sem registros neste período. Selecione outra data acima.</Empty>
+      )}
       {data.map(([k, v]) => (
         <div key={k}>
           <div className="flex justify-between gap-2">
@@ -2519,9 +2740,11 @@ function Finance() {
           </div>
           <React.Suspense
             fallback={
-              <div style={{ height: 240 }} role="status">
-                Carregando gráfico…
-              </div>
+              <div
+                className="chartSkeleton"
+                role="status"
+                aria-label="Carregando gráfico"
+              />
             }
           >
             <RevenueChart points={points} />
@@ -2544,7 +2767,20 @@ function Finance() {
       </div>
       <div className="box">
         <h3>Pagamentos registrados</h3>
-        {!paid.length && <Empty>Nenhum pagamento no período.</Empty>}
+        {!paid.length && (
+          <Empty>
+            Nenhum pagamento no período.{" "}
+            <button
+              className="underline"
+              onClick={() => {
+                set("Mês");
+                change(now().day);
+              }}
+            >
+              Ver mês atual
+            </button>
+          </Empty>
+        )}
         {paid
           .sort((a, b) => b.day.localeCompare(a.day))
           .map((x, i) => (
@@ -2568,7 +2804,7 @@ function Editor({ item = null, close }) {
         dur: 45,
         gap: 10,
         desc: "",
-        img: "2.jpg",
+        img: "2.webp",
         on: true,
         star: false,
       },
@@ -2581,7 +2817,7 @@ function Editor({ item = null, close }) {
       return;
     if (!remove && (!x.name.trim() || (x.cat !== "Produtos" && !x.dur)))
       return toast("Preencha nome e duração.");
-    if (!remove && !/^(https?:\/\/|[\w-]+\.jpg$)/i.test(x.img))
+    if (!remove && !/^(https?:\/\/|[\w-]+\.(?:jpg|webp)$)/i.test(x.img))
       return toast("Informe uma URL de foto válida.");
     let services = remove
       ? db.services.filter((v) => v.id !== x.id)
@@ -2755,7 +2991,7 @@ function Hours() {
           {[1, 2, 3, 4, 5, 6, 0].map((i) => {
             let w = week[i];
             return (
-              <div key={i} className="line flex-wrap">
+              <div key={i} className="line workDay">
                 <label>
                   <input
                     type="checkbox"
@@ -2765,15 +3001,15 @@ function Hours() {
                   {weekdays[i]}
                 </label>
                 {w.on ? (
-                  <div className="flex items-center gap-2">
+                  <div className="workRange">
                     <TimeInput
-                      label="Início"
+                      label={"Início de " + weekdays[i]}
                       val={w.start}
                       set={(v) => update(i, "start", v)}
-                    />{" "}
-                    até{" "}
+                    />
+                    <span>até</span>
                     <TimeInput
-                      label="Fim"
+                      label={"Fim de " + weekdays[i]}
                       val={w.end}
                       set={(v) => update(i, "end", v)}
                     />
@@ -2901,77 +3137,107 @@ function Admin() {
     [tab, set] = state(0),
     [drawer, show] = state(false),
     [version, reset] = state(0);
+  const { enter } = useTransitions();
+  const icons = ["panel", "cal", "bell", "chart", "scissors", "time"];
+  const counts = [
+    db.jobs.filter((b) => !b.s).length,
+    0,
+    db.barberNotifications.filter((x) => !x.read).length,
+  ];
+  function selectTab(i: number) {
+    set(i);
+    show(false);
+    window.scrollTo(0, 0);
+  }
+  effect(() => {
+    const desktop = window.matchMedia("(min-width: 1101px)");
+    const close = () => {
+      if (desktop.matches) show(false);
+    };
+    desktop.addEventListener("change", close);
+    return () => desktop.removeEventListener("change", close);
+  }, []);
+  function tabButton(v: string, i: number) {
+    return (
+      <button
+        key={v}
+        className={tab === i ? "chosen" : ""}
+        aria-label={
+          counts[i]
+            ? v +
+              (i === 0 ? ", pedidos pendentes " : ", avisos não lidos ") +
+              counts[i]
+            : v
+        }
+        aria-current={tab === i ? "page" : undefined}
+        onClick={() => selectTab(i)}
+      >
+        <I n={icons[i]} />
+        {v}
+        {counts[i] > 0 && <b>{counts[i]}</b>}
+      </button>
+    );
+  }
+  const management = tabs.slice(3).map((v, i) => tabButton(v, i + 3));
+  const account = (
+    <div className="account">
+      <button onClick={() => go("home")}>Ver vitrine</button>
+      <button
+        onClick={() => {
+          if (
+            confirm("Restaurar exemplos e apagar alterações locais?") &&
+            save(seed(), "Demonstração restaurada")
+          ) {
+            reset(version + 1);
+            selectTab(0);
+          }
+        }}
+      >
+        Resetar demo
+      </button>
+      <button onClick={() => go("home")}>
+        <I n="exit" /> Sair
+      </button>
+    </div>
+  );
   return (
     <div className="admin">
-      <button
-        aria-label="Abrir painel"
-        className="round mobile"
-        onClick={() => show(!drawer)}
-      >
-        <I n="menu" />
-      </button>
-      {drawer && (
-        <button
-          className="shade"
-          aria-label="Fechar painel"
-          onClick={() => show(false)}
-        />
-      )}
-      <aside className={"sidebar dark " + (drawer ? "visible" : "")}>
+      <aside className="sidebar dark">
         <div>
           <h3>NB</h3>
           <b>NIEL BARBERSHOP</b>
           <div className="meta">Painel do barbeiro</div>
         </div>
-        {tabs.map((v, i) => {
-          let count =
-            i === 0
-              ? db.jobs.filter((b) => !b.s).length
-              : i === 2
-                ? db.barberNotifications.filter((x) => !x.read).length
-                : 0;
-          return (
-            <React.Fragment key={v}>
-              {i % 3 === 0 && (
-                <div className="eyebrow mt-7">{i ? "Gestão" : "Operação"}</div>
-              )}
-              <button
-                className={tab === i ? "chosen" : ""}
-                onClick={() => {
-                  set(i);
-                  show(false);
-                  window.scrollTo(0, 0);
-                }}
-              >
-                <I
-                  n={["panel", "cal", "bell", "chart", "scissors", "time"][i]}
-                />
-                {v}
-                {count > 0 && <b>{count}</b>}
-              </button>
-            </React.Fragment>
-          );
-        })}
-        <div className="mt-auto pt-7">
-          <button onClick={() => go("home")}>Ver vitrine</button>
-          <button
-            onClick={() => {
-              if (confirm("Restaurar exemplos e apagar alterações locais?")) {
-                save(seed(), "Demonstração restaurada");
-                reset(version + 1);
-                set(0);
-                show(false);
-              }
-            }}
-          >
-            Resetar demo
-          </button>
-          <button onClick={() => go("home")}>
-            <I n="exit" /> Sair
-          </button>
-        </div>
+        <div className="eyebrow mt-7">Operação</div>
+        {tabs.slice(0, 3).map(tabButton)}
+        <div className="eyebrow mt-7">Gestão</div>
+        {management}
+        {account}
       </aside>
-      <main key={version}>
+      <nav className="bottomNav" aria-label="Painel do Niel">
+        {tabs.slice(0, 3).map(tabButton)}
+        <button
+          className={tab >= 3 ? "chosen" : ""}
+          aria-haspopup="dialog"
+          aria-expanded={drawer}
+          onClick={() => show(true)}
+        >
+          <I n="more" />
+          Mais
+        </button>
+      </nav>
+      <AnimatePresence>
+        {drawer && (
+          <Modal label="Mais opções" sheet close={() => show(false)}>
+            <div className="management">
+              <h3>Gestão</h3>
+              {management}
+              {account}
+            </div>
+          </Modal>
+        )}
+      </AnimatePresence>
+      <motion.main key={version + "-" + tab} {...enter(0.18, 0)}>
         <div className="flex flex-wrap gap-3 justify-between items-center mb-8">
           <div>
             <h2>{tabs[tab]}</h2>
@@ -2992,12 +3258,7 @@ function Admin() {
         </div>
         {
           [
-            <Today
-              openAgenda={() => {
-                set(1);
-                window.scrollTo(0, 0);
-              }}
-            />,
+            <Today openAgenda={() => selectTab(1)} />,
             <Agenda />,
             <Alerts admin />,
             <Finance />,
@@ -3005,16 +3266,31 @@ function Admin() {
             <Hours />,
           ][tab]
         }
-      </main>
-      {selected && (
-        <Modal wide close={() => detail(null)}>
-          <Detail key={selected} admin id={selected} />
-        </Modal>
-      )}
+      </motion.main>
+      <AnimatePresence>
+        {selected && (
+          <Modal
+            label="Detalhes do atendimento"
+            wide
+            close={() => detail(null)}
+          >
+            <Detail key={selected} admin id={selected} />
+          </Modal>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
 export default function App() {
+  const reduced = useMotionPreference();
+  return (
+    <Reduced.Provider value={reduced}>
+      <Application />
+    </Reduced.Provider>
+  );
+}
+function Application() {
+  const { enter } = useTransitions();
   const navigate = useNavigate(),
     location = useLocation();
   const view =
@@ -3115,6 +3391,8 @@ export default function App() {
     return result;
   }
   function go(view: View, arg?: string | Start) {
+    clearTimeout(timer.current);
+    setMsg("");
     detail(null);
     navigate(routes[view], { state: { arg } });
     requestAnimationFrame(() => {
@@ -3147,12 +3425,7 @@ export default function App() {
       }}
     >
       {view !== "admin" && <Header />}
-      <motion.div
-        key={location.key}
-        initial={{ opacity: 0.65 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.18, ease: "easeOut" }}
-      >
+      <motion.div key={view} {...enter(0.18, 0)}>
         {view === "home" ? (
           <Home />
         ) : view === "admin" ? (
